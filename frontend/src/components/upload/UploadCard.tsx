@@ -1,4 +1,4 @@
-import { FileUp, ShieldCheck, Upload } from "lucide-react";
+import { FileUp, Upload } from "lucide-react";
 import { motion } from "framer-motion";
 
 type UploadCardProps = {

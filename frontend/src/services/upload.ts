@@ -1,4 +1,5 @@
 import api from "./api";
+import type { AxiosProgressEvent } from "axios";
 
 export type UploadResponse = {
   filename: string;
@@ -9,15 +10,12 @@ export type UploadResponse = {
 
 export const uploadDocument = async (
   file: File,
-  onProgress?: (progressEvent: any) => void
+  onProgress?: (progressEvent: AxiosProgressEvent) => void
 ): Promise<UploadResponse> => {
   const formData = new FormData();
   formData.append("file", file);
 
   const response = await api.post<UploadResponse>("/upload", formData, {
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
     onUploadProgress: onProgress,
   });
 

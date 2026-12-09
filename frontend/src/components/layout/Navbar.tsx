@@ -26,7 +26,6 @@ export default function Navbar() {
         {showCTA ? (
           <Link
             to="/chat" title="Chat"
-            alt="Chat"
             className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-all duration-200 hover:scale-[1.02] hover:bg-zinc-100 hover:shadow-lg hover:shadow-violet-500/20 active:scale-[0.98]"
           >
             <MessageSquareText size={16} />

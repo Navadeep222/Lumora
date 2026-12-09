@@ -51,7 +51,8 @@ Answer:
 
     response = client.models.generate_content(
         model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-        contents=prompt
+        contents=prompt,
+        config={"temperature": 0.2},
     )
 
     return response.text or "I couldn't find that information in the uploaded document."

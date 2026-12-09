@@ -1,15 +1,19 @@
 import { UserRound, Copy, Check } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+
+const SyntaxHighlighter = lazy(() =>
+  import("react-syntax-highlighter").then(({ Prism }) => ({
+    default: Prism,
+  }))
+);
 
 export type ChatMessage = {
   content: string;
   id: string;
   role: "assistant" | "user";
-  isGenerating?: boolean;
 };
 
 type MessageProps = {
@@ -51,43 +55,8 @@ function formatWorkflowForDisplay(content: string) {
 export default function Message({ message }: MessageProps) {
   const isAssistant = message.role === "assistant";
 
-  const [displayedContent, setDisplayedContent] = useState("");
-  const [isTyping, setIsTyping] = useState(
-    message.isGenerating || false
-  );
+  const displayedContent = message.content;
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (isAssistant && message.isGenerating) {
-      let currentIndex = 0;
-
-      setIsTyping(true);
-      setDisplayedContent("");
-
-      const intervalId = window.setInterval(() => {
-        if (currentIndex < message.content.length) {
-          setDisplayedContent(
-            message.content.slice(0, currentIndex + 1)
-          );
-
-          currentIndex++;
-        } else {
-          setDisplayedContent(message.content);
-          setIsTyping(false);
-          window.clearInterval(intervalId);
-        }
-      }, 15);
-
-      return () => window.clearInterval(intervalId);
-    }
-
-    setDisplayedContent(message.content);
-    setIsTyping(false);
-  }, [
-    message.content,
-    message.isGenerating,
-    isAssistant,
-  ]);
 
   const handleCopy = async () => {
     try {
@@ -189,40 +158,36 @@ export default function Message({ message }: MessageProps) {
                   },
 
                   code({
-                    node,
-                    inline,
                     className,
                     children,
                     ...props
-                  }: any) {
+                  }) {
                     const match =
                       /language-(\w+)/.exec(
                         className || ""
                       );
 
-                    if (!inline && match) {
+                    if (match) {
                       return (
                         <div className="my-4 overflow-hidden rounded-xl border border-white/10">
                           <div className="flex items-center justify-between border-b border-white/10 bg-zinc-900 px-4 py-2 text-xs text-zinc-400">
                             <span>{match[1]}</span>
                           </div>
 
-                          <SyntaxHighlighter
-                            {...props}
-                            language={match[1]}
-                            style={vscDarkPlus as any}
-                            PreTag="div"
-                            customStyle={{
-                              margin: 0,
-                              borderRadius: 0,
-                              background: "#0a0a0c",
-                            }}
-                          >
-                            {String(children).replace(
-                              /\n$/,
-                              ""
-                            )}
-                          </SyntaxHighlighter>
+                          <Suspense fallback={<pre className="bg-zinc-950 p-4 text-zinc-300">Loading code...</pre>}>
+                            <SyntaxHighlighter
+                              language={match[1]}
+                              style={vscDarkPlus}
+                              PreTag="div"
+                              customStyle={{
+                                margin: 0,
+                                borderRadius: 0,
+                                background: "#0a0a0c",
+                              }}
+                            >
+                              {String(children).replace(/\n$/, "")}
+                            </SyntaxHighlighter>
+                          </Suspense>
                         </div>
                       );
                     }
@@ -264,7 +229,7 @@ export default function Message({ message }: MessageProps) {
                   },
                 }}
               >
-                {displayContent + (isTyping ? " ▍" : "")}
+                {displayContent}
               </ReactMarkdown>
             </div>
           ) : (
@@ -275,7 +240,7 @@ export default function Message({ message }: MessageProps) {
         </div>
 
         {/* Copy button */}
-        {isAssistant && !isTyping && (
+        {isAssistant && (
           <div className="flex items-center pl-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             <button
               onClick={handleCopy}

@@ -7,9 +7,10 @@ import Card from "../common/Card";
 import UploadCard from "./UploadCard";
 import UploadProgress from "./UploadProgress";
 import { uploadDocument } from "../../services/upload";
+import { getApiErrorMessage } from "../../services/api";
 
 const acceptedDetails = [
-  "Multiple PDFs can be selected",
+  "Multiple PDFs up to 50 MB each",
   "Files are indexed as they upload",
   "Ask questions in the chat workspace",
 ];
@@ -28,9 +29,9 @@ export default function UploadArea() {
     }
 
     const selected = Array.from(fileList).filter((file) =>
-      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+      file.name.toLowerCase().endsWith(".pdf") && file.size <= 50 * 1024 * 1024
     );
-    if (selected.length !== fileList.length) setError("Only PDF files are accepted.");
+    setError(selected.length !== fileList.length ? "Choose PDF files up to 50 MB each." : null);
     setFiles((current) => [
       ...current,
       ...selected.filter((file) => !current.some((item) => item.file.name === file.name && item.file.size === file.size))
@@ -50,7 +51,7 @@ export default function UploadArea() {
         setFiles((current) => current.map((entry, i) => i === index ? { ...entry, status: "done" } : entry));
       } catch (uploadError) {
         setFiles((current) => current.map((entry, i) => i === index ? { ...entry, status: "error" } : entry));
-        setError(uploadError instanceof Error ? uploadError.message : "Upload failed. Check that the backend is running.");
+        setError(getApiErrorMessage(uploadError, "Upload failed. Please try again."));
         break;
       }
     }

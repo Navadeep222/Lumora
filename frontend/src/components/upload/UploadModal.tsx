@@ -1,10 +1,11 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
 import UploadCard from "./UploadCard";
 import UploadProgress from "./UploadProgress";
 import { uploadDocument, type UploadResponse } from "../../services/upload";
+import { getApiErrorMessage } from "../../services/api";
 
 type UploadModalProps = {
   isOpen: boolean;
@@ -14,7 +15,7 @@ type UploadModalProps = {
 
 type UploadStage = "idle" | "uploading" | "processing" | "success" | "error";
 
-const allowedFileTypes = ["application/pdf"];
+const maxFileSize = 50 * 1024 * 1024;
 
 function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} bytes`;
@@ -35,19 +36,22 @@ export default function UploadModal({
   const [stage, setStage] = useState<UploadStage>("idle");
   const [progress, setProgress] = useState(0);
   const [currentLabel, setCurrentLabel] = useState("Ready to upload");
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   
   const dragCounterRef = useRef(0);
 
-  useEffect(() => {
-    if (!isOpen) {
-      setSelectedFiles([]);
-      setDragActive(false);
-      setValidationError(null);
-      setStage("idle");
-      setProgress(0);
-      setCurrentLabel("Ready to upload");
-    }
-  }, [isOpen]);
+  const closeUploadModal = () => {
+    if (stage === "uploading" || stage === "processing") return;
+    setSelectedFiles([]);
+    setDragActive(false);
+    setValidationError(null);
+    setStage("idle");
+    setProgress(0);
+    setCurrentLabel("Ready to upload");
+    setUploadedFiles([]);
+    dragCounterRef.current = 0;
+    onClose();
+  };
 
   const handleFiles = (files: FileList | null) => {
     if (!files?.length) return;
@@ -56,7 +60,7 @@ export default function UploadModal({
     const invalidFiles: File[] = [];
 
     Array.from(files).forEach((file) => {
-      if (allowedFileTypes.includes(file.type) || file.name.toLowerCase().endsWith(".pdf")) {
+      if (file.name.toLowerCase().endsWith(".pdf") && file.size <= maxFileSize) {
         validFiles.push(file);
       } else {
         invalidFiles.push(file);
@@ -65,7 +69,7 @@ export default function UploadModal({
 
     if (invalidFiles.length > 0) {
       setValidationError(
-        `${invalidFiles.length} invalid file${invalidFiles.length > 1 ? "s" : ""}. Only PDF files are accepted.`
+        `${invalidFiles.length} file${invalidFiles.length > 1 ? "s" : ""} could not be added. Choose PDF files up to 50 MB each.`
       );
     } else {
       setValidationError(null);
@@ -86,50 +90,54 @@ export default function UploadModal({
   };
 
   const startUpload = async () => {
-    if (!selectedFiles.length || stage === "uploading") return;
+    const pendingFiles = selectedFiles.filter((file) => !uploadedFiles.includes(file));
+    if (!pendingFiles.length || stage === "uploading" || stage === "processing") return;
 
     setValidationError(null);
     setStage("uploading");
     setProgress(0);
     setCurrentLabel("Uploading files");
 
+    const uploadedDocs: UploadResponse[] = [];
+    const completedFiles: File[] = [];
+
     try {
-      const uploadedDocs: UploadResponse[] = [];
-      
-      for (let i = 0; i < selectedFiles.length; i++) {
-        const file = selectedFiles[i];
+      for (let i = 0; i < pendingFiles.length; i++) {
+        const file = pendingFiles[i];
+        setCurrentLabel(`Uploading and indexing ${file.name} (${i + 1}/${pendingFiles.length})`);
         const result = await uploadDocument(file, (progressEvent) => {
           if (progressEvent.total) {
             const fileProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            // Calculate overall progress across multiple files
-            const baseProgress = (i / selectedFiles.length) * 100;
-            const currentFileContribution = (fileProgress / selectedFiles.length);
+            const baseProgress = (i / pendingFiles.length) * 90;
+            const currentFileContribution = (fileProgress / pendingFiles.length) * 0.9;
             setProgress(Math.min(90, Math.round(baseProgress + currentFileContribution)));
           }
         });
         
         uploadedDocs.push(result);
+        completedFiles.push(file);
       }
 
       setStage("processing");
-      setProgress(95);
-      setCurrentLabel("Processing document");
-      
-      // Simulate slight delay for processing
-      await new Promise(resolve => setTimeout(resolve, 600));
+      setUploadedFiles((current) => [...current, ...completedFiles]);
+      setCurrentLabel("Documents indexed successfully");
+      onUploadComplete(completedFiles, uploadedDocs);
 
       setProgress(100);
       setStage("success");
       setCurrentLabel("Upload complete");
 
       window.setTimeout(() => {
-        onUploadComplete(selectedFiles, uploadedDocs);
-        onClose();
+        closeUploadModal();
       }, 700);
     } catch (err) {
       console.error("Upload error", err);
+      if (completedFiles.length) {
+        setUploadedFiles((current) => [...current, ...completedFiles]);
+        onUploadComplete(completedFiles, uploadedDocs);
+      }
       setStage("error");
-      setValidationError("An error occurred during upload. Please try again.");
+      setValidationError(getApiErrorMessage(err, "Upload failed. Please try again."));
     }
   };
 
@@ -157,9 +165,9 @@ export default function UploadModal({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={closeUploadModal}
       title="Upload documents"
-      description="Drag and Drop PDFs."
+      description="Upload PDFs up to 50 MB each."
     >
       <div className="flex max-h-[72vh] min-h-[32rem] flex-col gap-6 overflow-hidden">
         <div
@@ -221,7 +229,7 @@ export default function UploadModal({
                 {fileSummary}
               </div>
 
-              {(stage === "uploading" || stage === "processing" || stage === "success") ? (
+              {(stage === "uploading" || stage === "processing" || stage === "success" || stage === "error") ? (
                 <div className="mt-5">
                   <UploadProgress
                     fileName={selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} documents`}
@@ -249,16 +257,16 @@ export default function UploadModal({
             onClick={startUpload}
             variant="primary"
             className="w-full sm:w-auto"
-            disabled={!selectedFiles.length || stage === "uploading" || stage === "processing"}
+            disabled={!selectedFiles.some((file) => !uploadedFiles.includes(file)) || stage === "uploading" || stage === "processing"}
           >
-            {stage === "uploading" ? "Uploading..." : stage === "processing" ? "Processing..." : "Start upload"}
+            {stage === "uploading" ? "Uploading..." : stage === "processing" ? "Indexing..." : uploadedFiles.length ? "Retry failed files" : "Start upload"}
           </Button>
         </div>
 
         {stage === "success" ? (
           <div className="mt-5 flex items-center gap-3 rounded-3xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
             <CheckCircle2 size={18} />
-            Upload complete. Your document is ready in the sidebar.
+          Upload complete. Your documents are indexed and ready in the sidebar.
           </div>
         ) : null}
       </div>

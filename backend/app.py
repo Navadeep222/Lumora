@@ -108,6 +108,13 @@ async def upload_pdf(
             detail="Only PDF files are supported.",
         )
 
+    max_upload_size = 50 * 1024 * 1024
+    if file.size is not None and file.size > max_upload_size:
+        raise HTTPException(
+            status_code=413,
+            detail="This PDF is larger than the 50 MB upload limit.",
+        )
+
     # --------------------------------------------------------
     # Save uploaded PDF
     # --------------------------------------------------------
@@ -150,8 +157,8 @@ async def upload_pdf(
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
-            status_code=500,
-            detail=f"Failed to extract PDF text: {exc}",
+            status_code=400,
+            detail=f"Could not read this PDF. Make sure it is valid and not password-protected. {exc}",
         )
 
 
@@ -160,7 +167,7 @@ async def upload_pdf(
 
         raise HTTPException(
             status_code=400,
-            detail="Document contains no extractable text.",
+            detail="This PDF has no selectable text. Scanned PDFs need OCR before they can be indexed.",
         )
 
 
@@ -278,6 +285,9 @@ async def upload_pdf(
 
 @app.post("/chat")
 def chat(request: ChatRequest):
+
+    if not request.question.strip():
+        raise HTTPException(status_code=400, detail="Enter a question to continue.")
 
     try:
         rag = RAG()

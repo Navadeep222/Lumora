@@ -20,6 +20,7 @@ import RightPanel, {
 
 import { askQuestion } from "../../services/chat";
 import { type UploadResponse } from "../../services/upload";
+import { getApiErrorMessage } from "../../services/api";
 
 type ConversationItem = {
   id: string;
@@ -277,7 +278,7 @@ export default function ChatLayout() {
 
     let title = text.trim();
 
-    const match = title.match(/^(.*?[\.\?!])\s/);
+    const match = title.match(/^(.*?[.?!])\s/);
 
     if (match && match[1]) {
       title = match[1];
@@ -287,7 +288,7 @@ export default function ChatLayout() {
       .replace(/[\n\r]+/g, " ")
       .trim();
 
-    title = title.replace(/[\.\?!]+$/, "");
+    title = title.replace(/[.?!]+$/, "");
 
     if (title.length > 40) {
       return `${title.slice(0, 40).trim()}...`;
@@ -365,7 +366,6 @@ export default function ChatLayout() {
         content: response.answer,
         id: crypto.randomUUID(),
         role: "assistant",
-        isGenerating: true,
       };
 
       setMessagesByConversation((prev) => {
@@ -382,10 +382,7 @@ export default function ChatLayout() {
       });
     } catch (err) {
       console.error("Chat error:", err);
-
-      showToast(
-        "Failed to get response from AI."
-      );
+      showToast(getApiErrorMessage(err, "Failed to get a response from Lumora."));
     } finally {
       setIsGenerating(false);
     }
