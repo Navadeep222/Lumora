@@ -2,6 +2,7 @@ import api from "./api";
 
 export type ChatRequestPayload = {
   question: string;
+  is_first_message?: boolean;
 };
 
 export type ChatResponse = {

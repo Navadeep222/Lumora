@@ -1,4 +1,5 @@
 import os
+import re
 from dotenv import load_dotenv
 from google import genai
 
@@ -14,9 +15,10 @@ api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 
 
-def generate_answer(question, context):
+def generate_answer(question, context, is_first_message=False):
     if not context.strip():
-        return "I couldn't find that information in the uploaded document."
+        answer = "I couldn't find that information in the uploaded document."
+        return f"Hello! I'm Lumora. {answer}" if is_first_message else answer
     if client is None:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to backend/.env.")
 
@@ -40,11 +42,14 @@ Instructions:
 4. Answer the exact question directly. Avoid generic statements that do not
    answer the question, and do not add a repetitive introduction such as
    "Based on the provided document".
+   Never greet the user or introduce yourself; the application handles any
+   first-message greeting. Start with the answer.
 5. Keep normal explanations as concise paragraphs.
-6. If asked for code or an example, include a relevant example present in the
-   context in a fenced code block. Do not replace available code with a vague
-   summary. Do not invent missing lines. Clearly identify the language used in
-   the source; C and C++ are different languages.
+6. Include a code listing only when the user explicitly asks for code, a
+   program, or a code example. For a conceptual question, explain the concept
+   without adding a full program. When code is requested, use a relevant
+   example present in the context in a fenced code block. Do not invent missing
+   lines. Clearly identify the source language; C and C++ are different.
 7. When explaining a workflow, process, pipeline, procedure, architecture, or sequence of steps:
    - Put each step on a separate line.
    - Use a downward arrow (↓) between sequential steps.
@@ -63,4 +68,12 @@ Answer:
         config={"temperature": 0.2},
     )
 
-    return response.text or "I couldn't find that information in the uploaded document."
+    answer = response.text or "I couldn't find that information in the uploaded document."
+    answer = re.sub(
+        r"^\s*(?:hello|hi)[!,\.\s]*(?:(?:i am|i['’]m)\s+lumora[.!,:]?\s*)?",
+        "",
+        answer,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    return f"Hello! I'm Lumora. {answer}" if is_first_message else answer

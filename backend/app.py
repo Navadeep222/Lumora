@@ -70,6 +70,7 @@ os.makedirs(
 
 class ChatRequest(BaseModel):
     question: str
+    is_first_message: bool = False
 
 
 # ============================================================
@@ -292,7 +293,10 @@ def chat(request: ChatRequest):
     try:
         rag = RAG()
 
-        answer = rag.ask(request.question)
+        answer = rag.ask(
+            request.question,
+            is_first_message=request.is_first_message,
+        )
 
         return {
             "answer": answer

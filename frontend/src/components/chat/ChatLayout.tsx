@@ -309,6 +309,10 @@ export default function ChatLayout() {
     }
 
     const conversationId = selectedConversationId;
+    const previousMessages = messagesByConversation[conversationId] ?? [];
+    const isFirstAssistantReply = !previousMessages.some(
+      (message) => message.role === "assistant"
+    );
 
     const nextMessage: ChatMessage = {
       content,
@@ -360,6 +364,7 @@ export default function ChatLayout() {
     try {
       const response = await askQuestion({
         question: content,
+        is_first_message: isFirstAssistantReply,
       });
 
       const aiMessage: ChatMessage = {

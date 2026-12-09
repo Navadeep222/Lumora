@@ -9,7 +9,7 @@ class RAG:
         self.store = VectorStore()
         self.store.load()
 
-    def ask(self, question):
+    def ask(self, question, is_first_message=False):
         query_embedding = generate_embeddings([question])
 
         chunks = self.store.search(
@@ -20,6 +20,10 @@ class RAG:
 
         context = "\n\n".join(chunks)
 
-        answer = generate_answer(question, context)
+        answer = generate_answer(
+            question,
+            context,
+            is_first_message=is_first_message,
+        )
 
         return answer
