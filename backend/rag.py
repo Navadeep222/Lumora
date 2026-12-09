@@ -12,7 +12,11 @@ class RAG:
     def ask(self, question):
         query_embedding = generate_embeddings([question])
 
-        chunks = self.store.search(query_embedding, k=5)
+        chunks = self.store.search(
+            query_embedding,
+            k=6,
+            query_text=question,
+        )
 
         context = "\n\n".join(chunks)
 

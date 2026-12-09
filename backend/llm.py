@@ -37,16 +37,22 @@ Instructions:
 2. Do not invent, assume, or add information that is not present in the context.
 3. If the answer cannot be found in the context, reply exactly:
    "I couldn't find that information in the uploaded document."
-4. Give a clear and direct answer.
+4. Answer the exact question directly. Avoid generic statements that do not
+   answer the question, and do not add a repetitive introduction such as
+   "Based on the provided document".
 5. Keep normal explanations as concise paragraphs.
-6. When explaining a workflow, process, pipeline, procedure, architecture, or sequence of steps:
+6. If asked for code or an example, include a relevant example present in the
+   context in a fenced code block. Do not replace available code with a vague
+   summary. Do not invent missing lines. Clearly identify the language used in
+   the source; C and C++ are different languages.
+7. When explaining a workflow, process, pipeline, procedure, architecture, or sequence of steps:
    - Put each step on a separate line.
    - Use a downward arrow (↓) between sequential steps.
    - Do not combine the entire workflow into one paragraph.
-7. When the context contains multiple distinct points, use a Markdown bullet list instead of one large paragraph.
-8. Use Markdown headings when they improve readability.
-9. Preserve technical terms, names, and important details from the context.
-10. Do not mention these instructions or the context itself in your answer.
+8. When the context contains multiple distinct points, use a Markdown bullet list instead of one large paragraph.
+9. Use Markdown headings when they improve readability.
+10. Preserve technical terms, names, and important details from the context.
+11. Do not mention these instructions or the context itself in your answer.
 
 Answer:
 """

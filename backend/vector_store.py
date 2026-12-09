@@ -2,11 +2,21 @@ import faiss
 import pickle
 import numpy as np
 import os
+import re
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent
 VECTOR_DB_DIR = BASE_DIR / "vector_db"
+
+_TOKEN_PATTERN = re.compile(r"(?u)[a-z][a-z0-9_]*(?:\+\+|#)?")
+_STOP_WORDS = {
+    "a", "about", "an", "and", "are", "as", "at", "be", "by", "can",
+    "do", "does", "for", "from", "give", "has", "have", "how", "i",
+    "in", "into", "is", "it", "me", "of", "on", "or", "please",
+    "program", "show", "that", "the", "this", "to", "what", "with",
+    "write", "you",
+}
 
 
 class VectorStore:
@@ -14,6 +24,7 @@ class VectorStore:
     def __init__(self):
         self.index = None
         self.chunks = []
+        self._token_sets = None
 
     def create_index(self, embeddings, chunks):
         """
@@ -35,6 +46,7 @@ class VectorStore:
         self.index.add(embeddings)
 
         self.chunks = list(chunks)
+        self._token_sets = None
 
     def add_documents(self, embeddings, chunks):
         """
@@ -67,8 +79,49 @@ class VectorStore:
 
         # Keep old chunks and append new chunks
         self.chunks.extend(chunks)
+        self._token_sets = None
 
-    def search(self, query_embedding, k=3):
+    def _get_token_sets(self):
+        if self._token_sets is None:
+            self._token_sets = [
+                set(_TOKEN_PATTERN.findall(chunk.lower()))
+                for chunk in self.chunks
+            ]
+        return self._token_sets
+
+    def _keyword_scores(self, query):
+        query_tokens = set(_TOKEN_PATTERN.findall(query.lower())) - _STOP_WORDS
+        # A request for a C program can still be answered from a C++ example,
+        # while the response prompt makes the language distinction explicit.
+        if "c" in query_tokens and ({"code", "program"} & set(_TOKEN_PATTERN.findall(query.lower()))):
+            query_tokens.add("c++")
+        if not query_tokens:
+            return {}
+
+        token_sets = self._get_token_sets()
+        document_frequency = {
+            token: sum(token in tokens for tokens in token_sets)
+            for token in query_tokens
+        }
+        total_documents = max(len(token_sets), 1)
+        weights = {
+            token: np.log1p(
+                (total_documents - frequency + 0.5) / (frequency + 0.5)
+            )
+            for token, frequency in document_frequency.items()
+        }
+        total_weight = sum(weights.values()) or 1.0
+
+        scores = {}
+        for position, tokens in enumerate(token_sets):
+            matched_weight = sum(
+                weight for token, weight in weights.items() if token in tokens
+            )
+            if matched_weight:
+                scores[position] = matched_weight / total_weight
+        return scores
+
+    def search(self, query_embedding, k=3, query_text=None):
 
         if self.index is None:
             return []
@@ -81,27 +134,52 @@ class VectorStore:
             dtype=np.float32
         )
 
-        # Don't request more results than
-        # actually exist in the index.
-        k = min(k, self.index.ntotal)
+        # Retrieve a wider semantic set, then combine it with exact keyword
+        # matches. This helps technical terms and code examples survive dense
+        # retrieval when a question is phrased differently from the document.
+        candidate_count = min(max(k * 8, 40), self.index.ntotal)
 
         distances, indices = self.index.search(
             query_embedding,
-            k
+            candidate_count
         )
 
+        semantic_ranks = {
+            int(index): rank
+            for rank, index in enumerate(indices[0])
+            if 0 <= index < len(self.chunks)
+        }
+
+        keyword_scores = self._keyword_scores(query_text) if query_text else {}
+        keyword_order = sorted(
+            (index for index, score in keyword_scores.items() if score >= 0.12),
+            key=lambda index: keyword_scores[index],
+            reverse=True,
+        )[:max(k * 8, 40)]
+
+        candidates = set(semantic_ranks) | set(keyword_order)
+        ranked = sorted(
+            candidates,
+            key=lambda index: (
+                (
+                    0.45 / (semantic_ranks[index] + 1)
+                    if index in semantic_ranks else 0.0
+                ) + 0.55 * keyword_scores.get(index, 0.0),
+                -index,
+            ),
+            reverse=True,
+        )
         results = []
-
-        for idx in indices[0]:
-
-            if idx < 0:
+        seen_chunks = set()
+        for index in ranked:
+            chunk = self.chunks[index]
+            normalized_chunk = " ".join(chunk.casefold().split())
+            if normalized_chunk in seen_chunks:
                 continue
-
-            if idx < len(self.chunks):
-                results.append(
-                    self.chunks[idx]
-                )
-
+            seen_chunks.add(normalized_chunk)
+            results.append(chunk)
+            if len(results) == k:
+                break
         return results
 
     def save(self):
@@ -134,11 +212,13 @@ class VectorStore:
         if not os.path.exists(index_path):
             self.index = None
             self.chunks = []
+            self._token_sets = None
             return
 
         if not os.path.exists(chunks_path):
             self.index = None
             self.chunks = []
+            self._token_sets = None
             return
 
         # `faiss.read_index(path)` depends on the FAISS SWIG binding accepting
@@ -153,6 +233,7 @@ class VectorStore:
         ) as f:
 
             self.chunks = pickle.load(f)
+        self._token_sets = None
 
         if self.index.ntotal != len(self.chunks):
             self.index = None
