@@ -4,6 +4,9 @@ LUMORA is a document question-answering app. The React frontend uploads PDFs to
 a FastAPI backend, which extracts and chunks text, embeds it, stores vectors in
 FAISS, and answers questions with Gemini.
 
+For the architecture, data flow, key files, limitations, and learning path, see
+the [LUMORA Project Study Guide](docs/LUMORA_PROJECT_STUDY_GUIDE.md).
+
 ## Requirements
 
 - Python 3.11 or newer

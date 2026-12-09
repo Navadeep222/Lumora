@@ -52,6 +52,15 @@ function formatWorkflowForDisplay(content: string) {
     .trim();
 }
 
+/*
+ * Some model responses place the opening Markdown fence after text on the
+ * same line (for example, "Here is the code: ```c"). Markdown requires a
+ * fenced block to start on a new line, so repair that boundary for display.
+ */
+function normalizeFencedCode(content: string) {
+  return content.replace(/([^\n])\s*(```[\w+#-]*)/g, "$1\n\n$2");
+}
+
 export default function Message({ message }: MessageProps) {
   const isAssistant = message.role === "assistant";
 
@@ -78,7 +87,7 @@ export default function Message({ message }: MessageProps) {
    * message.content remains untouched.
    */
   const displayContent = isAssistant
-    ? formatWorkflowForDisplay(displayedContent)
+    ? normalizeFencedCode(formatWorkflowForDisplay(displayedContent))
     : displayedContent;
 
   return (
@@ -163,11 +172,16 @@ export default function Message({ message }: MessageProps) {
                     ...props
                   }) {
                     const match =
-                      /language-(\w+)/.exec(
+                      /language-([\w+#-]+)/i.exec(
                         className || ""
                       );
 
                     if (match) {
+                      const language =
+                        match[1].toLowerCase() === "c++"
+                          ? "cpp"
+                          : match[1].toLowerCase();
+
                       return (
                         <div className="my-4 overflow-hidden rounded-xl border border-white/10">
                           <div className="flex items-center justify-between border-b border-white/10 bg-zinc-900 px-4 py-2 text-xs text-zinc-400">
@@ -176,7 +190,7 @@ export default function Message({ message }: MessageProps) {
 
                           <Suspense fallback={<pre className="bg-zinc-950 p-4 text-zinc-300">Loading code...</pre>}>
                             <SyntaxHighlighter
-                              language={match[1]}
+                              language={language}
                               style={vscDarkPlus}
                               PreTag="div"
                               customStyle={{
