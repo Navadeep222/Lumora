@@ -2,6 +2,11 @@ import faiss
 import pickle
 import numpy as np
 import os
+from pathlib import Path
+
+
+BASE_DIR = Path(__file__).resolve().parent
+VECTOR_DB_DIR = BASE_DIR / "vector_db"
 
 
 class VectorStore:
@@ -101,21 +106,18 @@ class VectorStore:
 
     def save(self):
 
-        os.makedirs(
-            "vector_db",
-            exist_ok=True
-        )
+        VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True)
 
         if self.index is None:
             return
 
         faiss.write_index(
             self.index,
-            "vector_db/index.faiss"
+            str(VECTOR_DB_DIR / "index.faiss")
         )
 
         with open(
-            "vector_db/chunks.pkl",
+            VECTOR_DB_DIR / "chunks.pkl",
             "wb"
         ) as f:
 
@@ -126,8 +128,8 @@ class VectorStore:
 
     def load(self):
 
-        index_path = "vector_db/index.faiss"
-        chunks_path = "vector_db/chunks.pkl"
+        index_path = VECTOR_DB_DIR / "index.faiss"
+        chunks_path = VECTOR_DB_DIR / "chunks.pkl"
 
         if not os.path.exists(index_path):
             self.index = None
@@ -149,3 +151,8 @@ class VectorStore:
         ) as f:
 
             self.chunks = pickle.load(f)
+
+        if self.index.ntotal != len(self.chunks):
+            self.index = None
+            self.chunks = []
+            raise ValueError("Vector index and stored document chunks are inconsistent.")

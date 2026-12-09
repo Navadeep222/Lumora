@@ -9,10 +9,15 @@ load_dotenv(dotenv_path)
 
 api_key = os.getenv("GEMINI_API_KEY")
 
-client = genai.Client(api_key=api_key)
+client = genai.Client(api_key=api_key) if api_key else None
 
 
 def generate_answer(question, context):
+    if not context.strip():
+        return "I couldn't find that information in the uploaded document."
+    if client is None:
+        raise RuntimeError("GEMINI_API_KEY is not configured. Add it to backend/.env.")
+
     prompt = f"""
 You are Lumora, an AI assistant for an AI-powered document intelligence platform.
 
@@ -45,8 +50,8 @@ Answer:
 """
 
     response = client.models.generate_content(
-        model="gemini-3.6-flash",
+        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         contents=prompt
     )
 
-    return response.text
+    return response.text or "I couldn't find that information in the uploaded document."

@@ -2,15 +2,20 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
 import shutil
 import os
+from pathlib import Path
+from uuid import uuid4
 
 
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
 
 from pdf_parser import extract_text_from_pdf
 from text_chunker import chunk_text
 from embeddings import generate_embeddings
 from vector_store import VectorStore
 from rag import RAG
+
+BASE_DIR = Path(__file__).resolve().parent
 
 
 # ============================================================
@@ -28,10 +33,20 @@ app = FastAPI(
 # CORS
 # ============================================================
 
+load_dotenv(BASE_DIR / ".env")
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -41,10 +56,10 @@ app.add_middleware(
 # Upload Configuration
 # ============================================================
 
-UPLOAD_FOLDER = "uploads"
+UPLOAD_FOLDER = BASE_DIR / "uploads"
 
 os.makedirs(
-    UPLOAD_FOLDER,
+    str(UPLOAD_FOLDER),
     exist_ok=True,
 )
 
@@ -97,10 +112,11 @@ async def upload_pdf(
     # Save uploaded PDF
     # --------------------------------------------------------
 
-    file_path = os.path.join(
-        UPLOAD_FOLDER,
-        file.filename,
-    )
+    # Never use a client supplied path as a filesystem path.
+    safe_filename = Path(file.filename).name
+    if not safe_filename or safe_filename in {".", ".."}:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    file_path = UPLOAD_FOLDER / f"{uuid4().hex}_{safe_filename}"
 
     try:
 
@@ -111,6 +127,7 @@ async def upload_pdf(
             )
 
     except Exception as exc:
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
@@ -130,6 +147,8 @@ async def upload_pdf(
 
     except Exception as exc:
 
+        file_path.unlink(missing_ok=True)
+
         raise HTTPException(
             status_code=500,
             detail=f"Failed to extract PDF text: {exc}",
@@ -137,6 +156,7 @@ async def upload_pdf(
 
 
     if not extracted_text.strip():
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=400,
@@ -155,6 +175,7 @@ async def upload_pdf(
         )
 
     except Exception as exc:
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
@@ -163,6 +184,7 @@ async def upload_pdf(
 
 
     if not chunks:
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=400,
@@ -181,6 +203,7 @@ async def upload_pdf(
         )
 
     except Exception as exc:
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
@@ -229,6 +252,7 @@ async def upload_pdf(
         store.save()
 
     except Exception as exc:
+        file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
@@ -241,7 +265,7 @@ async def upload_pdf(
     # --------------------------------------------------------
 
     return {
-        "filename": file.filename,
+        "filename": safe_filename,
         "characters": len(extracted_text),
         "chunks": len(chunks),
         "message": "Document indexed successfully!",

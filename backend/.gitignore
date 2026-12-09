@@ -11,9 +11,10 @@ __pycache__/
 # Hugging Face Cache
 hf_cache/
 
-# Uploads
+# Uploaded / Test PDFs
 uploads/*
 !uploads/.gitkeep
+*.pdf
 
 # Vector Database
 vector_db/*

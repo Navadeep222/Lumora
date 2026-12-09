@@ -5,6 +5,7 @@ import WorkSpaceLayout from "./components/layout/WorkSpaceLayout";
 
 import Home from "./pages/Home";
 import Chat from "./pages/Chat";
+import Upload from "./pages/Upload";
 
 function App() {
   return (
@@ -16,6 +17,7 @@ function App() {
 
         <Route element={<WorkSpaceLayout />}>
           <Route path="/chat" element={<Chat />} />
+          <Route path="/upload" element={<Upload />} />
         </Route>
       </Routes>
     </BrowserRouter>
