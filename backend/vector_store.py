@@ -142,7 +142,7 @@ class VectorStore:
             return
 
         self.index = faiss.read_index(
-            index_path
+            str(index_path)
         )
 
         with open(
