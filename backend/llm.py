@@ -2,6 +2,8 @@ import os
 from dotenv import load_dotenv
 from google import genai
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 dotenv_path = os.path.join(BASE_DIR, ".env")
 
@@ -50,7 +52,7 @@ Answer:
 """
 
     response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip(),
         contents=prompt,
         config={"temperature": 0.2},
     )

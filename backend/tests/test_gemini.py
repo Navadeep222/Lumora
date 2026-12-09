@@ -5,12 +5,13 @@ from google import genai
 load_dotenv()
 
 api_key = os.getenv("GEMINI_API_KEY")
-print("Key starts with:", api_key[:4])
+if not api_key:
+    raise RuntimeError("GEMINI_API_KEY is not configured.")
 
 client = genai.Client(api_key=api_key)
 
 response = client.models.generate_content(
-    model="gemini-2.5-flash",
+    model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
     contents="Reply with only the word Hello."
 )
 
