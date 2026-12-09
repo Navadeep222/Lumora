@@ -111,10 +111,10 @@ class VectorStore:
         if self.index is None:
             return
 
-        faiss.write_index(
-            self.index,
-            str(VECTOR_DB_DIR / "index.faiss")
-        )
+        # Serialize through Python-managed bytes instead of FAISS's filename
+        # overload. This avoids SWIG path-type issues on Windows installations.
+        index_bytes = faiss.serialize_index(self.index).tobytes()
+        (VECTOR_DB_DIR / "index.faiss").write_bytes(index_bytes)
 
         with open(
             VECTOR_DB_DIR / "chunks.pkl",
@@ -141,9 +141,11 @@ class VectorStore:
             self.chunks = []
             return
 
-        self.index = faiss.read_index(
-            str(index_path)
-        )
+        # `faiss.read_index(path)` depends on the FAISS SWIG binding accepting
+        # the exact Python path type. Reading bytes with pathlib and calling
+        # deserialize_index avoids that overloaded C++ filename interface.
+        index_data = np.frombuffer(index_path.read_bytes(), dtype=np.uint8)
+        self.index = faiss.deserialize_index(index_data)
 
         with open(
             chunks_path,
