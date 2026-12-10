@@ -1,6 +1,6 @@
 # LUMORA local benchmark results
 
-
+Measured Date : 9th DEC 2026
 
 **Purpose:** provide a small, repeatable baseline for the local PDF ingestion and retrieval pipeline.
 
