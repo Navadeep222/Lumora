@@ -1,5 +1,8 @@
 # LUMORA
 
+> **Security:** This is a local/demo project and is not hardened for public
+> hosting. Review [the security notes](docs/SECURITY.md) before deployment.
+
 LUMORA is a document question-answering app. The React frontend uploads PDFs to
 a FastAPI backend, which extracts and chunks text, embeds it, stores vectors in
 FAISS, and answers questions with Gemini.

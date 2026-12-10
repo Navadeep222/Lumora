@@ -1,6 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from pydantic import BaseModel
-import shutil
+from pydantic import BaseModel, Field
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -69,7 +68,7 @@ os.makedirs(
 # ============================================================
 
 class ChatRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=4000)
     is_first_message: bool = False
 
 
@@ -110,11 +109,6 @@ async def upload_pdf(
         )
 
     max_upload_size = 50 * 1024 * 1024
-    if file.size is not None and file.size > max_upload_size:
-        raise HTTPException(
-            status_code=413,
-            detail="This PDF is larger than the 50 MB upload limit.",
-        )
 
     # --------------------------------------------------------
     # Save uploaded PDF
@@ -127,19 +121,35 @@ async def upload_pdf(
     file_path = UPLOAD_FOLDER / f"{uuid4().hex}_{safe_filename}"
 
     try:
-
+        total_size = 0
         with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(
-                file.file,
-                buffer,
-            )
+            while chunk := await file.read(1024 * 1024):
+                total_size += len(chunk)
+                if total_size > max_upload_size:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="This PDF is larger than the 50 MB upload limit.",
+                    )
+                if total_size == len(chunk) and not chunk.startswith(b"%PDF-"):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="The uploaded file is not a valid PDF.",
+                    )
+                buffer.write(chunk)
 
-    except Exception as exc:
+        if total_size == 0:
+            raise HTTPException(status_code=400, detail="The uploaded PDF is empty.")
+
+    except HTTPException:
+        file_path.unlink(missing_ok=True)
+        raise
+
+    except Exception:
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to save uploaded file: {exc}",
+            detail="Failed to save the uploaded file.",
         )
 
 
@@ -153,13 +163,13 @@ async def upload_pdf(
             file_path
         )
 
-    except Exception as exc:
+    except Exception:
 
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this PDF. Make sure it is valid and not password-protected. {exc}",
+            detail="Could not read this PDF. Make sure it is valid and not password-protected.",
         )
 
 
@@ -182,12 +192,12 @@ async def upload_pdf(
             extracted_text
         )
 
-    except Exception as exc:
+    except Exception:
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to chunk document: {exc}",
+            detail="Failed to process the PDF text.",
         )
 
 
@@ -210,12 +220,12 @@ async def upload_pdf(
             chunks
         )
 
-    except Exception as exc:
+    except Exception:
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to generate embeddings: {exc}",
+            detail="Failed to process the PDF embeddings.",
         )
 
 
@@ -259,12 +269,12 @@ async def upload_pdf(
         # Persist updated vector store
         store.save()
 
-    except Exception as exc:
+    except Exception:
         file_path.unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to update vector store: {exc}",
+            detail="Failed to update the document index.",
         )
 
 
@@ -302,10 +312,8 @@ def chat(request: ChatRequest):
             "answer": answer
         }
 
-    except Exception as exc:
-        
-
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=str(exc),
+            detail="The chat request could not be completed. Check the backend configuration and logs.",
         )
