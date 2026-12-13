@@ -155,4 +155,3 @@ The latency measures local query embedding and retrieval; it excludes Gemini res
 
 - [Project setup notes](PROJECT_SETUP.md)
 - [LUMORA project study guide](docs/LUMORA_PROJECT_STUDY_GUIDE.md)
-- [Benchmark results and method](docs/LUMORA_BENCHMARK_RESULTS.md)
