@@ -142,7 +142,7 @@ A local benchmark was run on **2 PDFs (56 pages, 80 text chunks)**:
 - Local query latency: **18 ms median**
 - Retrieval phrase checks: **7 of 8 passed (87.5%)**
 
-The latency measures local query embedding and retrieval; it excludes Gemini response generation and network time. The retrieval score comes from a small manually selected set of questions and is not a general answer-accuracy score. Results vary by machine. See [`docs/LUMORA_BENCHMARK_RESULTS.md`](docs/LUMORA_BENCHMARK_RESULTS.md) and [`backend/benchmarks/benchmark_local_rag.py`](backend/benchmarks/benchmark_local_rag.py) for details and reproduction steps.
+The latency measures local query embedding and retrieval; it excludes Gemini response generation and network time. The retrieval score comes from a small manually selected set of questions and is not a general answer-accuracy score. Results vary by machine. See [`backend/benchmarks/benchmark_local_rag.py`](backend/benchmarks/benchmark_local_rag.py) for details and reproduction steps.
 
 ## Limitations
 
